@@ -1,0 +1,28 @@
+{
+  "debit": {
+    "kind": "return",
+    "type": "string",
+    "value": "committed"
+  },
+  "balanceAfter": "3",
+  "exec": {
+    "kind": "throw",
+    "name": "Error",
+    "message": "2 UNKNOWN: redis: transaction failed"
+  },
+  "claimAfter": "winner",
+  "rankAfter": null,
+  "retryRead": "winner",
+  "emptyFields": {
+    "kind": "throw",
+    "name": "Error",
+    "message": "3 INVALID_ARGUMENT: HMGET requires at least one field"
+  },
+  "namedField": {
+    "kind": "return",
+    "type": "object",
+    "value": [
+      null
+    ]
+  }
+}

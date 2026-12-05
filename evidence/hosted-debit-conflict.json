@@ -1,0 +1,4 @@
+{
+  "outcome": "Error: 2 UNKNOWN: redis: transaction failed",
+  "balanceAfter": "9"
+}

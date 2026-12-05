@@ -1,0 +1,2 @@
+Redis server v=7.2.5 sha=00000000:0 malloc=libc bits=64 build=8fdfe8e599cd7340
+{"conflict": null, "retry": "winner", "clean": ["OK", 1], "reverse": ["c", "b", "a"], "empty_fields": {"error": "ERR wrong number of arguments for 'hmget' command"}, "missing": [null]}

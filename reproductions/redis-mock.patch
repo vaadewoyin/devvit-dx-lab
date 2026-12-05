@@ -1,0 +1,176 @@
+--- a/RedisMock.js
++++ b/RedisMock.js
+@@ -151,25 +151,17 @@
+         return { value: v };
+     }
+     async Set(request) {
+-        const operation = async () => {
+-            const k = this._makeKey(request.key, request.scope);
+-            if (request.nx && request.xx)
+-                throw new Error('invalid Set: nx and xx cannot both be true');
+-            const args = [k, request.value];
+-            if (request.expiration && request.expiration > 0) {
+-                args.push('EX', request.expiration);
+-            }
+-            if (request.nx) {
+-                args.push('NX');
+-            }
+-            else if (request.xx) {
+-                args.push('XX');
+-            }
+-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+-            const res = await this._store.conn.set(...args);
+-            return { value: res ?? '' };
+-        };
+-        return this._queueOrRun(request.transactionId, operation, (result) => ({ str: result.value }));
++        const args = [this._makeKey(request.key, request.scope), request.value];
++        if (request.nx && request.xx)
++            throw new Error('invalid Set: nx and xx cannot both be true');
++        if (request.expiration > 0) args.push('EX', request.expiration);
++        if (request.nx) args.push('NX');
++        if (request.xx) args.push('XX');
++        if (request.transactionId)
++            return this._enqueueNative(request.transactionId, 'set', args, v => ({str: v ?? ''}));
++        const result = await this._store.conn.set(...args);
++        await waitForRedisTurn();
++        return {value: result ?? ''};
+     }
+     async Exists(request) {
+         const count = await this._store.conn.exists(...request.keys.map((k) => this._makeKey(k, request.scope)));
+@@ -234,6 +226,8 @@
+         return this._queueOrRun(request.transactionId, operation, (result) => ({ str: result.value }));
+     }
+     async HMGet(request) {
++        if (request.fields.length === 0)
++            throw new Error('3 INVALID_ARGUMENT: HMGET requires at least one field');
+         const operation = async () => {
+             const vals = await this._store.conn.hmget(this._makeKey(request.key, request.scope), ...request.fields);
+             return {
+@@ -318,19 +312,21 @@
+     }
+     // Transactions
+     async Watch(request) {
+-        if (request.transactionId) {
+-            const tx = this._getTransaction(request.transactionId);
+-            tx.watchedKeys.push(...request.keys.map((key) => this._makeKey(key)));
+-            return request.transactionId;
+-        }
+-        const tx = this._createTransaction(request.keys.map((key) => this._makeKey(key)));
+-        return { id: tx.id };
++        const tx = request.transactionId
++            ? this._getTransaction(request.transactionId)
++            : this._createTransaction();
++        tx.conn ??= this._store.conn.duplicate();
++        if (request.keys.length)
++            await tx.conn.watch(...request.keys.map(key => this._makeKey(key, request.scope)));
++        return {id: tx.id};
+     }
+     async Multi(request) {
+         const tx = this._getTransaction(request);
+         if (tx.multiStarted) {
+             throw new Error(`Transaction ${request.id} already started`);
+         }
++        tx.conn ??= this._store.conn.duplicate();
++        tx.batch = tx.conn.multi();
+         tx.multiStarted = true;
+         return {};
+     }
+@@ -339,12 +335,17 @@
+         if (!tx.multiStarted) {
+             throw new Error(`Transaction ${request.id} must call multi() before exec()`);
+         }
+-        const response = [];
+-        for (const command of tx.commands) {
+-            response.push(await command());
+-        }
+-        this._closeTransaction(request);
+-        return { response };
++        try {
++            const replies = await tx.batch.exec();
++            if (replies === null)
++                throw new Error('2 UNKNOWN: redis: transaction failed');
++            return {response: replies.map(([error, value], i) => {
++                if (error) throw error;
++                return tx.commands[i](value);
++            })};
++        } finally {
++            this._closeTransaction(request);
++        }
+     }
+     async Discard(request) {
+         this._closeTransaction(request);
+@@ -352,7 +353,9 @@
+     }
+     async Unwatch(request) {
+         const tx = this._getTransaction(request);
+-        tx.watchedKeys = [];
++        if (tx.multiStarted) throw new Error('UNWATCH after MULTI outside prototype');
++        tx.conn?.disconnect();
++        tx.conn = undefined;
+         return {};
+     }
+     // String operations
+@@ -416,12 +419,13 @@
+     }
+     // Sorted sets
+     async ZAdd(request) {
+-        const operation = async () => {
+-            const args = request.members.flatMap((m) => [m.score, m.member]);
+-            const v = await this._store.conn.zadd(this._makeKey(request.key, request.scope), ...args);
+-            return { value: Number(v) };
+-        };
+-        return this._queueOrRun(request.transactionId, operation, (result) => ({ num: result.value }));
++        const args = [this._makeKey(request.key, request.scope),
++            ...request.members.flatMap(m => [m.score, m.member])];
++        if (request.transactionId)
++            return this._enqueueNative(request.transactionId, 'zadd', args, v => ({num: Number(v)}));
++        const result = await this._store.conn.zadd(...args);
++        await waitForRedisTurn();
++        return {value: Number(result)};
+     }
+     async ZCard(request) {
+         const operation = async () => {
+@@ -632,6 +636,13 @@
+         }
+         return undefined;
+     }
++    _enqueueNative(id, command, args, mapper) {
++        const tx = this._getTransaction(id);
++        if (!tx.multiStarted) throw new Error('must call multi() before executing commands');
++        tx.batch[command](...args);
++        tx.commands.push(mapper);
++        return {};
++    }
+     async _queueOrRun(transactionId, operation, mapper, queuedValue) {
+         if (!transactionId) {
+             const result = await operation();
+@@ -644,19 +655,12 @@
+         if (!tx.multiStarted) {
+             throw new Error(`Transaction ${transactionId.id} must call multi() before executing commands`);
+         }
+-        tx.commands.push(async () => {
+-            const result = await operation();
+-            await waitForRedisTurn();
+-            return mapper(result);
+-        });
+-        if (queuedValue !== undefined) {
+-            return queuedValue;
+-        }
+-        return {};
++        throw new Error('Queued command outside SET/ZADD prototype');
+     }
+     _closeTransaction(transactionId) {
+         const tx = this._store.transactions.get(transactionId.id);
+         if (tx) {
++            tx.conn?.disconnect();
+             tx.closed = true;
+             this._store.transactions.delete(transactionId.id);
+         }
+@@ -681,6 +685,7 @@
+      * Clears the mock Redis state.
+      */
+     async clear() {
++        for (const tx of this._store.transactions.values()) tx.conn?.disconnect();
+         this._store.transactions.clear();
+         if (this._store.keyPrefix) {
+             const prefix = this._store.keyPrefix.endsWith(':')

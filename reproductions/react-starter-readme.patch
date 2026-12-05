@@ -1,0 +1,18 @@
+--- a/README.md
++++ b/README.md
+@@ -11,7 +11,7 @@
+ 
+ ## Getting Started
+ 
+-> Make sure you have Node 22 downloaded on your machine before running!
++> Make sure you have Node 24.18.0 or later downloaded on your machine before running!
+ 
+ 1. Run `npm create devvit@latest --template=react`
+ 2. Go through the installation wizard. You will need to create a Reddit account and connect it to Reddit developers
+@@ -24,4 +24,5 @@
+ - `npm run deploy`: Uploads a new version of your app
+ - `npm run launch`: Publishes your app for review
+ - `npm run login`: Logs your CLI into Reddit
+-- `npm run type-check`: Type checks, lints, and prettifies your app
++- `npm run test:types`: Checks TypeScript types
++- `npm run lint`: Runs ESLint

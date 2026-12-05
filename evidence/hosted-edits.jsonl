@@ -1,0 +1,8 @@
+{"scenario": "server", "trial": 1, "local_build": 0.079, "version_upload_start": 4.772, "version_upload_done": 21.273, "install_start": 24.633, "install_ack": 26.211, "server_response": 25.937}
+{"scenario": "server", "trial": 2, "local_build": 0.064, "version_upload_start": 1.735, "version_upload_done": 9.952, "install_start": 13.406, "install_ack": 15.324, "server_response": 15.211}
+{"scenario": "server", "trial": 3, "local_build": 0.085, "version_upload_start": 0.795, "version_upload_done": 7.843, "install_start": 11.451, "install_ack": 13.19, "server_response": 12.853}
+{"scenario": "client", "trial": 1, "local_build": 0.051, "version_upload_start": 3.214, "version_upload_done": 11.078, "install_start": 20.279, "install_ack": 22.534}
+{"scenario": "client", "trial": 2, "local_build": 0.046, "version_upload_start": 3.845, "version_upload_done": 11.34, "install_start": 14.759, "install_ack": 17.426}
+{"scenario": "client", "trial": 3, "local_build": 0.067, "version_upload_start": 1.771, "version_upload_done": 8.43, "install_start": 12.291, "install_ack": 14.965}
+{"scenario": "invalid", "trial": 1, "diagnostic": 0.056}
+{"scenario": "correction", "trial": 1, "local_build": 0.06, "version_upload_start": 0.684, "version_upload_done": 8.365, "install_start": 11.732, "install_ack": 13.496}

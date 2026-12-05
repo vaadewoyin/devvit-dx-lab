@@ -1,6 +1,8 @@
-# Devvit Redis transaction parity
+# Devvit Developer Experience Lab
 
-The official Devvit 0.15.6 test harness committed a stale write after a watched key changed. Hosted Devvit aborted the same conflict and preserved the winner. A passing mock test can therefore hide a broken conflict-handling branch.
+Daily Memory Grid is the reference application used to evaluate Devvit's developer experience.
+
+In the WATCH test, the official Devvit 0.15.6 harness committed a stale write after a competing writer changed the watched key. Hosted Devvit aborted the transaction and preserved the competing value. The same test sequence therefore leaves the hosted conflict-handling path unexercised in the mock.
 
 | Tested behavior | Official harness 0.15.6 | Hosted Devvit | Stock Redis 7.2.5 |
 |---|---|---|---|
@@ -33,10 +35,15 @@ The baseline command intentionally exits 1: the changed-key conflict, change-and
 
 Memorize five cells on a 4×4 grid and reconstruct the pattern after five seconds. The app uses one daily Redis hash for a signed-in player's first accepted score, leaderboard and recent history. To play a local practice round after building, run `npm --prefix app run preview:local` and open http://127.0.0.1:4173/. Local reproduction requires no Reddit credentials. For an authorized hosted playtest, register your own app, replace the placeholder name in app/devvit.json, sign in with the CLI and explicitly name your private test community. [Game instructions](app/README.md) · [official playtest guide](https://developers.reddit.com/docs/guides/tools/playtest)
 
-## Recommendations and evidence
+## Findings and recommendations
 
-- Match hosted conflict behavior in the fixture before extending support to more queued commands. Validate empty HMGET separately. [Captured outcomes and controls](docs/redis.md)
-- Type-check the balance example, run starter README commands against its pinned manifest, and show how to test a scheduled handler's side effect with the existing harness. [Documentation examples](docs/examples.md)
-- Name the endpoint when reporting iteration time. Local bundle generation, installation acknowledgment and a remote response answer different questions. [Measurements and limits](docs/benchmarks.md)
+| Area | Finding | Recommendation |
+|---|---|---|
+| WATCH transaction parity | The mock applied the stale write. | Check for a conflict before applying any queued writes. Assert that the competing value survives and the queued rank entry stays absent. [Redis controls](docs/redis.md) |
+| HMGET argument validation | An empty field list succeeded in the mock and failed on the host. | Reject zero fields and retain the named-missing-field control. [Hosted results](evidence/hosted-redis.json) |
+| Redis balance documentation | The example tried to read a balance from a transaction handle. | Read through the base client after WATCH and reconcile uncertain outcomes before retrying. [Corrected example](app/test/contracts/transaction-corrected.mts) |
+| React starter documentation | The pinned README recommended Node 22 and named a missing type-check script. | Align the README with the starter’s Node 24 requirement and its `test:types` script. [Starter patch](reproductions/react-starter-readme.patch) |
+| Scheduler testing | The harness records a due job without dispatching its handler when the application clock advances. | Pass the recorded payload to the handler and assert its side effect. [Documentation examples](docs/examples.md) |
+| Development iteration | Across three warm edits each, median time was 17.426 s to client installation acknowledgment and 15.211 s to a changed server response in a remote log. | Report bundle output, installation acknowledgment and remote response separately. Browser rendering was untimed. [Measurements and limits](docs/benchmarks.md) |
 
 The game derives from Reddit's React starter. The mock patch modifies Reddit's published Redis package. The lab adds game logic, controls and experimental changes; no upstream endorsement is implied. The app and lab notices are in [LICENSE](LICENSE), and the Redis package's accompanying notice is in [REDIS-LICENSE](reproductions/REDIS-LICENSE).
